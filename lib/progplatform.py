@@ -156,7 +156,7 @@ class ProgPlatform:
 		with open(os.path.join(self.progplat_path, f"all/inc/experiment/{filename}"), "w") as f:
 			f.write(binary_exits_text)
 
-	def configure_experiment(self, board_type, exp, num_mul_runs = 10, run_input_state = None):
+	def configure_experiment(self, board_type, exp, num_mul_runs = 10, run_input_state = None, stat_eval = False):
 		assert self._writable
 		exp_type = exp.get_exp_type()
 		exp_type = exp_type if run_input_state == None else "exps1"
@@ -192,6 +192,8 @@ class ProgPlatform:
 		elif exp_type == "exps1":
 			config_text += f"PROGPLAT_RUN_TIMEOUT  =80\n"
 		config_text += f"__PROGPLAT_MUL_RUNS__ ={num_mul_runs}\n"
+		if stat_eval:
+			config_text += f"__STAT_EVAL__         =\n"
 		config_text += "" if defmem_train == None else f"__PROGPLAT_MEM_DEF_TRAIN__  =expmem_byte_to_word({defmem_train})\n"
 		config_text += "" if defmem_1 == None     else f"__PROGPLAT_MEM_DEF_1__  =expmem_byte_to_word({defmem_1})\n"
 		config_text += "" if defmem_2 == None     else f"__PROGPLAT_MEM_DEF_2__  =expmem_byte_to_word({defmem_2})\n"

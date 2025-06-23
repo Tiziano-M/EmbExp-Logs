@@ -27,6 +27,7 @@ parser.add_argument(       "--run_once",    help="collect experiments in the beg
 
 parser.add_argument("-ep", "--embexp_path", help="see run_experiment.py.")
 parser.add_argument("-cm", "--conn_mode",   help="see run_experiment.py.", choices=["try", "run", "reset"])
+parser.add_argument("-se", "--stat-eval",   help="statistical evaluation of results.", action="store_true")
 
 parser.add_argument("-idxs", "--indexes",   help="comma separated list of embexp remote indexes (no spaces).")
 
@@ -149,11 +150,12 @@ def exec_exp(exp, idx):
 		print(f"===>>> [r:{iter_round}, {(iter_idx/iter_size * 100):.2f}% of {iter_size}] {exp} {connidxstr}")
 		try:
 			conn_mode = args.conn_mode
+			stat_eval = args.stat_eval
 			copy_to_temp = False
 			if idx != None:
 				conn_mode = "run"
 				copy_to_temp = True
-			result_val = exp_runner.run_experiment(exp, progplat, board_type, conn_mode=conn_mode, exprun=exprun, branchname=branchname, embexp_inst_idx = idx, copy_to_temp = copy_to_temp)
+			result_val = exp_runner.run_experiment(exp, progplat, board_type, conn_mode=conn_mode, exprun=exprun, branchname=branchname, embexp_inst_idx = idx, copy_to_temp = copy_to_temp, stat_eval = stat_eval)
 			print_runtime()
 			success = True
 			if result_val != True:

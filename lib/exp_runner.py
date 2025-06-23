@@ -8,7 +8,7 @@ import experiment
 import progplatform
 from helpers import *
 
-def run_experiment(exp, progplat = None, board_type = None, branchname = None, conn_mode = None, pre_cleanup = None, no_post_cleanup = False, printeval = False, ignoremismatch = False, exprun = None, run_input_state = None, embexp_inst_idx = None, copy_to_temp = False):
+def run_experiment(exp, progplat = None, board_type = None, branchname = None, conn_mode = None, pre_cleanup = None, no_post_cleanup = False, printeval = False, ignoremismatch = False, exprun = None, run_input_state = None, embexp_inst_idx = None, copy_to_temp = False, stat_eval=False):
 	logging.info(f"{(exp, progplat, board_type, branchname, conn_mode, pre_cleanup, no_post_cleanup, printeval, ignoremismatch, exprun, run_input_state, embexp_inst_idx, copy_to_temp)}")
 	if progplat == None:
 		progplat = progplatform.get_embexp_ProgPlatform(None)
@@ -50,7 +50,7 @@ def run_experiment(exp, progplat = None, board_type = None, branchname = None, c
 		# generate the experiment code
 		# ======================================
 		logging.info(f"generating experiment code")
-		progplat.configure_experiment(board_type, exp, run_input_state=run_input_state)
+		progplat.configure_experiment(board_type, exp, run_input_state=run_input_state, stat_eval=stat_eval)
 		run_spec = progplat.get_configured_run_spec()
 
 
