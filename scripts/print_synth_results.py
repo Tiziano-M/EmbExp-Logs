@@ -14,6 +14,7 @@ import program
 from itertools import groupby
 from operator import itemgetter
 import statistics
+import datetime
 
 # parse arguments
 parser = argparse.ArgumentParser()
@@ -367,9 +368,12 @@ if args.statistics:
             print("Program Time list:", synth_prog_times)
 
         all_synth_times = [float(x) for sublist in synth_times for x in sublist]
-        print(f"avg. synth time\t=", statistics.mean(all_synth_times) if all_synth_times else 0)
+        avg_synth_time = statistics.mean(all_synth_times) if all_synth_times else 0
+        print(f"avg. synth time\t= {float(avg_synth_time):.2f}s ====>", datetime.timedelta(seconds=round(avg_synth_time)))
         print(f"avg. synth. iterations\t=", statistics.mean(synth_iterations) if synth_iterations else 0)
-        print(f"avg. synth prog time\t=", (statistics.mean(float(t) for t in synth_prog_times) if synth_prog_times else 0))
+
+        prog_time = statistics.mean(float(t) for t in synth_prog_times) if synth_prog_times else 0
+        print(f"avg. synth prog time\t= {float(prog_time):.2f}s ====>", datetime.timedelta(seconds=round(prog_time)))
 
     if args.metrics:
         if args.check:
