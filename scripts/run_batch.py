@@ -200,6 +200,7 @@ try:
 				result_list = []
 				for exp in exp_iter:
 					if any(exp.get_exp_id() == eid for (_, eid) in result_list):
+						time.sleep(0.5)
 						continue
 					if not check_idx():
 						break
