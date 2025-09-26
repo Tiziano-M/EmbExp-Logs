@@ -78,6 +78,10 @@ def mean_of_nested_list_str(nested_list):
     all_elements = [float(x) for sublist in nested_list for x in sublist]
     return statistics.mean(all_elements) if all_elements else 0
 
+def safe_mean(data):
+    values = list(data)
+    return statistics.mean(values) if values else 0
+
 def safe_divide(numerator, denominator):
     try:
         return round(numerator / denominator, 2)
@@ -368,7 +372,9 @@ if args.statistics:
             print("Program Time list:", synth_prog_times)
 
         all_synth_times = [float(x) for sublist in synth_times for x in sublist]
+        tot_synth_time = sum(all_synth_times)
         avg_synth_time = statistics.mean(all_synth_times) if all_synth_times else 0
+        print(f"tot. synth time\t= {float(tot_synth_time):.2f}s ====>", datetime.timedelta(seconds=round(tot_synth_time)))
         print(f"avg. synth time\t= {float(avg_synth_time):.2f}s ====>", datetime.timedelta(seconds=round(avg_synth_time)))
         print(f"avg. synth. iterations\t=", statistics.mean(synth_iterations) if synth_iterations else 0)
 
@@ -381,15 +387,15 @@ if args.statistics:
         assert len(synth_specificities) == len(synth_precisions)
         assert total_length(synth_specificities) == total_length(synth_precisions)
         #print(f"avg. Specificities\t=", mean_of_nested_list_str(synth_specificities))
-        print(f"avg. Specificities\t=", statistics.mean(float(sps[-1]) for sps in get_non_empty_sublists(synth_specificities)))
+        print(f"avg. Specificities\t=", safe_mean(float(sps[-1]) for sps in get_non_empty_sublists(synth_specificities)))
 
         assert len(synth_recalls) == len(synth_precisions)
         assert total_length(synth_recalls) == total_length(synth_precisions)
-        print(f"avg. Recalls\t=", statistics.mean(float(rs[-1]) for rs in get_non_empty_sublists(synth_recalls)))
+        print(f"avg. Recalls\t=", safe_mean(float(rs[-1]) for rs in get_non_empty_sublists(synth_recalls)))
 
         assert len(synth_soundnesses) == len(synth_precisions)
         assert total_length(synth_soundnesses) == total_length(synth_precisions)
-        print(f"avg. Soundness\t=", statistics.mean(float(s[-1]) for s in get_non_empty_sublists(synth_soundnesses)))
+        print(f"avg. Soundness\t=", safe_mean(float(s[-1]) for s in get_non_empty_sublists(synth_soundnesses)))
 
     if args.metrics:
         print_stats(synth_precisions, synth_recalls, len(synth_timeouts), len(synth_unsats), len(synth_unknown), len(progs))
