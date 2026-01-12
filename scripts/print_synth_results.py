@@ -28,11 +28,13 @@ parser.add_argument("-t",           "--time",                 help="display synt
 parser.add_argument("-pt",          "--prog_time",            help="display time per program", action="store_true")
 parser.add_argument("-m",           "--metrics",              help="synthesis metrics", action="store_true")
 parser.add_argument("-ed",          "--eval_data",            help="display synthesis evaluation data", action="store_true")
+parser.add_argument("-et",          "--eval_time",            help="display synthesis evaluation time", action="store_true")
 parser.add_argument("-rout",        "--rkt_output",           help="display synthesis racket/rosette output", action="store_true")
 parser.add_argument("-d",           "--debug",                help="debug synthesis output", action="store_true")
 parser.add_argument("-pid_s",       "--prog_id_start",        help="start program id", type=int, default=None)
 parser.add_argument("-pid_e",       "--prog_id_end",          help="end program id", type=int, default=None)
-parser.add_argument("-x",           "--print-extra",          help="print extra output", action="store_true")
+parser.add_argument("-x",           "--print-extra",          help="print extra info", action="store_true")
+parser.add_argument("-xd",          "--print-debug",          help="print extra debug info", action="store_true")
 parser.add_argument("-c",           "--check",                help="enable extra consistency checks", action="store_true")
 parser.add_argument("-v",           "--verbose",              help="increase output verbosity", action="store_true")
 args = parser.parse_args()
@@ -151,7 +153,6 @@ def print_stats(precisions, soundnesses, num_synth_timeout, num_synth_unsat, num
     if args.prog_id_start is not None and args.prog_id_end is not None:
         assert unknown == num_synth_unknown, f"Expected {num_synth_unknown} unknown, got {unknown}"
 
-    print("Statistics.")
     print("Precision 1 & Soundness 1\t:", precision1_and_soundness1)
     print("Precision < 1 & Soundness 1\t:", precisionless1_and_soundness1)
     print("Precision 0.5 & Soundness N(1)\t:", precision05_and_soundnessN)
@@ -183,6 +184,10 @@ def get_synth_eval_data(prog):
     synth_eval_data_metadata = filter(lambda x: x.kind.startswith("synth_eval_data"), prog.get_metadata())
     synth_eval_data = list(map(lambda x: (x.kind, x.name, x.value), synth_eval_data_metadata))
     return synth_eval_data
+def get_synth_eval_time(prog):
+    synth_eval_time_metadata = filter(lambda x: x.kind.startswith("synth_eval_time"), prog.get_metadata())
+    synth_eval_time = list(map(lambda x: (x.kind, x.name, f"{float(x.value):.2f}"), synth_eval_time_metadata))
+    return synth_eval_time
 def get_synth_debug_info(prog):
     synth_debug_info_metadata = filter(lambda x: x.kind.startswith("synth_debug_info"), prog.get_metadata())
     synth_debug_info = list(map(lambda x: (x.kind, x.name, x.value), synth_debug_info_metadata))
@@ -219,6 +224,7 @@ synth_soundnesses = []
 synth_specificities = []
 synth_recalls = []
 synth_times = []
+synth_eval_times = []
 synth_prog_times = []
 synth_timeouts = []
 synth_unsats = []
@@ -246,6 +252,7 @@ for prog in progs:
     synth_time            = get_synth_time(prog[1]) if args.time else []
     synth_debug_info      = get_synth_debug_info(prog[1]) if args.debug else []
     synth_eval_data       = get_synth_eval_data(prog[1]) if args.eval_data else []
+    synth_eval_time       = get_synth_eval_time(prog[1]) if args.eval_time else []
     prog_log              = get_prog_log(prog[1])
 
     last_line = prog_log.strip().split("\n")[-1]
@@ -297,6 +304,7 @@ for prog in progs:
             synth_specificity +
             synth_recall +
             synth_eval_data +
+            synth_eval_time +
             synth_metrics +
             synth_rkt_output
             )
@@ -338,6 +346,7 @@ for prog in progs:
         synth_precisions.append([p for (_,_,p) in synth_precision])
         synth_soundnesses.append([s for (_,_,s) in synth_soundness])
         synth_times.append([s for (_,_,s) in synth_time])
+        synth_eval_times.append([s for (_,_,s) in synth_eval_time])
         synth_specificities.append([sp for (_,_,sp) in synth_specificity])
         synth_recalls.append([r for (_,_,r) in synth_recall])
         synth_iterations.append(iteration)
@@ -354,32 +363,49 @@ for prog in progs:
 
 
 
+if args.print_debug:
+    print("----DEBUG----")
+    print("Precisions list:", synth_precisions)
+    print("Soundnesses list:", synth_soundnesses)
+    #print("Specificities list:", synth_specificities)
+    print("Time list:", synth_times)
+    #print("Eval Time list:", synth_eval_times)
+    print("Iterations list:", synth_iterations)
+    print("Program Time list:", synth_prog_times)
+    print("="*80)
+
+
 if args.statistics:
     print("----Statistics----")
+
     if args.print_extra:
-        print("Precisions list:", synth_precisions)
-        print("Soundnesses list:", synth_soundnesses)
-        #print("Specificities list:", synth_specificities)
         print("Programs with synthesis timeout\t:", synth_timeouts)
         print("Programs with synthesis unsat\t:", synth_unsats)
         print("Programs with synthesis error\t:", synth_errors)
         print("Programs with unknown outcome\t:", synth_unknown)
+        print("="*80)
 
     if args.full_statistics:
-        if args.print_extra:
-            print("Time list:", synth_times)
-            print("Iterations list:", synth_iterations)
-            print("Program Time list:", synth_prog_times)
+        prog_time = statistics.mean(float(t) for t in synth_prog_times) if synth_prog_times else 0
+        print(f"avg. synth prog time\t= {float(prog_time):.2f}s ====>", datetime.timedelta(seconds=round(prog_time)))
+
+        print(f"avg. synth. iterations\t=", statistics.mean(synth_iterations) if synth_iterations else 0)
+        print("="*80)
 
         all_synth_times = [float(x) for sublist in synth_times for x in sublist]
         tot_synth_time = sum(all_synth_times)
         avg_synth_time = statistics.mean(all_synth_times) if all_synth_times else 0
         print(f"tot. synth time\t= {float(tot_synth_time):.2f}s ====>", datetime.timedelta(seconds=round(tot_synth_time)))
         print(f"avg. synth time\t= {float(avg_synth_time):.2f}s ====>", datetime.timedelta(seconds=round(avg_synth_time)))
-        print(f"avg. synth. iterations\t=", statistics.mean(synth_iterations) if synth_iterations else 0)
+        print("="*80)
 
-        prog_time = statistics.mean(float(t) for t in synth_prog_times) if synth_prog_times else 0
-        print(f"avg. synth prog time\t= {float(prog_time):.2f}s ====>", datetime.timedelta(seconds=round(prog_time)))
+        if args.eval_time:
+            all_synth_eval_times = [float(x) for sublist in synth_eval_times for x in sublist]
+            tot_synth_eval_time = sum(all_synth_eval_times)
+            avg_synth_eval_time = statistics.mean(all_synth_eval_times) if all_synth_eval_times else 0
+            print(f"tot. synth eval time\t= {float(tot_synth_eval_time):.2f}s ====>", datetime.timedelta(seconds=round(tot_synth_eval_time)))
+            print(f"avg. synth eval time\t= {float(avg_synth_eval_time):.2f}s ====>", datetime.timedelta(seconds=round(avg_synth_eval_time)))
+            print("="*80)
 
     if args.metrics:
         if args.check:
@@ -396,6 +422,7 @@ if args.statistics:
         assert len(synth_soundnesses) == len(synth_precisions)
         assert total_length(synth_soundnesses) == total_length(synth_precisions)
         print(f"avg. Soundness\t=", safe_mean(float(s[-1]) for s in get_non_empty_sublists(synth_soundnesses)))
+        print("="*80)
 
     if args.metrics:
         print_stats(synth_precisions, synth_recalls, len(synth_timeouts), len(synth_unsats), len(synth_unknown), len(progs))

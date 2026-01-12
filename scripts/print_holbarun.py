@@ -67,44 +67,58 @@ if run != None:
 		return holbarun_metadata[0]
 
 
+	if args.time:
+		holbarun_meta_logs = filter(lambda x: x.kind == "log", run.get_metadata())
+		holbarun_logs = list(map(lambda x: x.value, holbarun_meta_logs))
+
+		print("-"*70)
+		time_s_tot = 0.0
+		time1_s = None
+
+		for log in holbarun_logs:
+			last_line = log.strip().split("\n")[-1]
+			print(last_line)
+
+			if "Duration:" in last_line:
+				try:
+					time_s = float(last_line.split("Duration:")[-1].strip().rstrip("s"))
+
+					if time1_s is None:
+					    time1_s = time_s
+
+					time_s_tot += time_s
+
+				except ValueError:
+					print("Error parsing time")
+			else:
+				print("No time info found")
+
+		time_td = datetime.timedelta(seconds=round(time_s_tot))
+		print(f"Total time: {time_s_tot:.2f}s ====> {time_td}")
+
+
 	if args.contract:
 		num_contract_exps_tot = get_holbarun_metadata(run, "num_contract_obs_model_exps")
 		num_contract_exps_sorted = get_holbarun_metadata(run, "num_contract_obs_model_sorted")
 		num_contract_exps_min = get_holbarun_metadata(run, "num_contract_obs_model_min")
 		num_contract_exps_final = get_holbarun_metadata(run, "num_contract_obs_model_final")
-		contract_min_time = get_holbarun_metadata(run, "contract_obs_model_min_time")
+		contract_final = get_holbarun_metadata(run, "contract_obs_model_final")
+		contract_min_time_s = float(get_holbarun_metadata(run, "contract_obs_model_min_time"))
+		contract_min_time_td = datetime.timedelta(seconds=round(contract_min_time_s))
 
 		print("-"*70)
 		print(f"Number contract clauses total: {num_contract_exps_tot}")
 		print(f"Number contract clauses sorted: {num_contract_exps_sorted}")
 		print(f"Number contract clauses (after first minimization): {num_contract_exps_min}")
 		print(f"Number contract clauses (after complete minimization): {num_contract_exps_final}")
-		print(f"Contract minimization time: {float(contract_min_time):.2f}s ====> {datetime.timedelta(seconds=round(float(contract_min_time)))}")
+		print(f"Contract minimization time: {contract_min_time_s:.2f}s ====> {contract_min_time_td}")
 
-		contract_final = get_holbarun_metadata(run, "contract_obs_model_final")
-		print()
-		print(f"Final Contract:\n{contract_final}")
-
-
-	if args.time:
-		holbarun_meta_logs = filter(lambda x: x.kind == "log", run.get_metadata())
-		holbarun_logs = list(map(lambda x: x.value, holbarun_meta_logs))
+		if args.time and time1_s is not None:
+				time1_plus_contract_min_time_s = time1_s + contract_min_time_s
+				time1_plus_contract_min_time_td = datetime.timedelta(seconds=round(time1_plus_contract_min_time_s))
+				print(f"Time1 + Contract minimization time: {time1_plus_contract_min_time_s:.2f}s ====> {time1_plus_contract_min_time_td}")
 
 		print("-"*70)
-		time_tot = 0.0
-
-		for log in holbarun_logs:
-			last_line = log.strip().split("\n")[-1]
-			print(last_line)
-			if "Duration:" in last_line:
-				try:
-					time = last_line.split("Duration:")[-1].strip().rstrip("s")
-					time_tot += float(time)
-				except ValueError:
-					print("Error parsing time")
-			else:
-				print("No time info found")
-
-		time = datetime.timedelta(seconds=round(time_tot))
-		print(f"Total time: {time_tot:.2f}s ====> {time}")
+		print(f"Final Contract:\n{contract_final}")
+		print("-"*70)
 
