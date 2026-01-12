@@ -10,11 +10,13 @@ import logging
 import logsdb as ldb
 import logslist
 import program
+import experiment
 
 from itertools import groupby
 from operator import itemgetter
 import statistics
 import datetime
+import re
 
 # parse arguments
 parser = argparse.ArgumentParser()
@@ -108,6 +110,26 @@ def parse_metrics(metrics_line):
 
     return metrics
 
+def check_metrics(name, synth_precision, synth_soundness, metrics):
+    p = safe_divide(metrics["TP"], (metrics["TP"]+metrics["FP"]))
+    s = safe_divide(metrics["TN"], (metrics["TN"]+metrics["FN"]))
+
+    current_p = next((ps for ps in synth_precision if ps[1] == name), None)
+
+    assert current_p is not None, f"No record found with name '{name}'"
+    if current_p[2] == "nan":
+        assert p == 0, (f"Expected precision set to 0, but found {p}")
+    else:
+        assert float(current_p[2]) == p, (f"Expected precision {p}, but found {current_p[2]} in {current_p}")
+
+    current_s = next((ss for ss in synth_soundness if ss[1] == name), None)
+
+    assert current_s is not None, f"No record found with name '{name}'"
+    if current_s[2] == "nan":
+        assert s == 0, (f"Expected soundness set to 0, but found {s}")
+    else:
+        assert float(current_s[2]) == s, (f"Expected soundness {s}, but found {current_s[2]} in {current_s}")
+
 def print_stats(precisions, soundnesses, num_synth_timeout, num_synth_unsat, num_synth_unknown, num_progs):
     precision1_and_soundness1 = 0
     precisionless1_and_soundness1 = 0
@@ -167,6 +189,34 @@ def print_stats(precisions, soundnesses, num_synth_timeout, num_synth_unsat, num
     print("Unknown\t:", unknown)
 
 
+
+def get_exp_time(exp, listname_noprefix):
+    exp_metadata = filter(lambda x: x.kind.startswith("time") and (x.name.split('.')[1] == listname_noprefix), exp.get_metadata())
+    exp_time = list(map(lambda x: (x.kind, x.name, x.value), exp_metadata))
+    return exp_time
+
+def get_synth_eval_exps_time(synth_eval_data, listname_noprefix):
+    synth_eval_exps_ids_name = synth_eval_data[0][1].split('.')[1]
+    assert listname_noprefix == synth_eval_exps_ids_name
+    synth_eval_exps_ids_line = synth_eval_data[0][2].splitlines()[0]
+    synth_eval_exps_ids = list(map(int, re.findall(r'\(Exp,\s*id=(\d+)\)', synth_eval_exps_ids_line)))
+
+    if args.check:
+        for data in synth_eval_data[1:]:
+            line = data[2].splitlines()[0]
+            ids = list(map(int, re.findall(r'\(Exp,\s*id=(\d+)\)', line)))
+            assert ids == synth_eval_exps_ids
+
+    synth_eval_exps_time = 0
+    for exp_id in synth_eval_exps_ids:
+        exp = experiment.Experiment(db, exp_id)
+        exp_eval_time = get_exp_time(exp, listname_noprefix)
+        assert len(exp_eval_time) == 1
+        exp_eval_time_value = exp_eval_time[0][2]
+        synth_eval_exps_time += float(exp_eval_time_value)
+
+    return synth_eval_exps_time
+
 def get_synth_result(prog):
     synth_res_metadata = filter(lambda x: x.kind.startswith("synth_result"), prog.get_metadata())
     synth_res = list(map(lambda x: (int(remove_prefix(x.kind, "synth_result")), x.name, x.value), synth_res_metadata))
@@ -218,6 +268,8 @@ def group_synth_res_by_name(l):
     return data_grouped
 
 
+listname_noprefix = remove_prefix(listname, "HOLBA.")
+
 synth_iterations = []
 synth_precisions = []
 synth_soundnesses = []
@@ -225,7 +277,9 @@ synth_specificities = []
 synth_recalls = []
 synth_times = []
 synth_eval_times = []
+synth_eval_exps_times = []
 synth_prog_times = []
+synth_prog_no_eval_times = []
 synth_timeouts = []
 synth_unsats = []
 synth_errors = []
@@ -262,30 +316,12 @@ for prog in progs:
     synth_recall = []
 
     if args.metrics:
-        synth_metrics_ = synth_eval_data if args.eval_data else get_synth_eval_data(prog[1])
-
-        for (kind,name,value) in synth_metrics_:
+        synth_eval_data_ = synth_eval_data if args.eval_data else get_synth_eval_data(prog[1])
+        for (kind,name,value) in synth_eval_data_:
             metrics_line = value.strip().split("\n")[-1]
             metrics = parse_metrics(metrics_line)
 
-            p = safe_divide(metrics["TP"], (metrics["TP"]+metrics["FP"]))
-            s = safe_divide(metrics["TN"], (metrics["TN"]+metrics["FN"]))
-
-            current_p = next((ps for ps in synth_precision if ps[1] == name), None)
-
-            assert current_p is not None, f"No record found with name '{name}'"
-            if current_p[2] == "nan":
-                assert p == 0, (f"Expected precision set to 0, but found {p}")
-            else:
-                assert float(current_p[2]) == p, (f"Expected precision {p}, but found {current_p[2]} in {current_p}")
-
-            current_s = next((ss for ss in synth_soundness if ss[1] == name), None)
-
-            assert current_s is not None, f"No record found with name '{name}'"
-            if current_s[2] == "nan":
-                assert s == 0, (f"Expected soundness set to 0, but found {s}")
-            else:
-                assert float(current_s[2]) == s, (f"Expected soundness {s}, but found {current_s[2]} in {current_s}")
+            check_metrics(name, synth_precision, synth_soundness, metrics)
 
             synth_metrics.append(("synth_metrics",name,metrics))
 
@@ -346,18 +382,34 @@ for prog in progs:
         synth_precisions.append([p for (_,_,p) in synth_precision])
         synth_soundnesses.append([s for (_,_,s) in synth_soundness])
         synth_times.append([s for (_,_,s) in synth_time])
-        synth_eval_times.append([s for (_,_,s) in synth_eval_time])
         synth_specificities.append([sp for (_,_,sp) in synth_specificity])
         synth_recalls.append([r for (_,_,r) in synth_recall])
         synth_iterations.append(iteration)
     else:
         synth_unknown.append(prog_id)
 
+
+    synth_eval_exps_time_tot = None
+    synth_eval_time_tot = None
+
+    if args.eval_time:
+        synth_eval_data_ = synth_eval_data if args.eval_data else get_synth_eval_data(prog[1])
+        synth_eval_exps_time_tot = get_synth_eval_exps_time(synth_eval_data_, listname_noprefix)
+        synth_eval_exps_times.append(synth_eval_exps_time_tot)
+        synth_eval_time_tot = sum(float(s) for (_,_,s) in synth_eval_time)
+        synth_eval_times.append(synth_eval_time_tot)
+
     if args.prog_time:
         synth_prog_time = get_synth_prog_time(prog[1])
 
         if len(synth_prog_time) == 1:
-            synth_prog_times.append(synth_prog_time[0][2])
+            synth_prog_time_value = float(synth_prog_time[0][2])
+            synth_prog_times.append(synth_prog_time_value)
+
+            if args.eval_time and synth_eval_exps_time_tot is not None and synth_eval_time_tot is not None:
+                synth_prog_eval_time = synth_eval_exps_time_tot + synth_eval_time_tot
+                synth_prog_no_eval_time = synth_prog_time_value - synth_prog_eval_time
+                synth_prog_no_eval_times.append(synth_prog_no_eval_time)
         else:
             assert len(synth_prog_time) == 0, f"Expected synth_prog_time to be empty, but found {len(synth_prog_time)}"
 
@@ -386,25 +438,38 @@ if args.statistics:
         print("="*80)
 
     if args.full_statistics:
-        prog_time = statistics.mean(float(t) for t in synth_prog_times) if synth_prog_times else 0
-        print(f"avg. synth prog time\t= {float(prog_time):.2f}s ====>", datetime.timedelta(seconds=round(prog_time)))
+        tot_synth_prog_time = sum(synth_prog_times)
+        avg_synth_prog_time = statistics.mean(float(t) for t in synth_prog_times) if synth_prog_times else 0
+        print(f"tot. synth prog time\t\t= {float(tot_synth_prog_time):.2f}s ====>", datetime.timedelta(seconds=round(tot_synth_prog_time)))
+        print(f"avg. synth prog time\t\t= {float(avg_synth_prog_time):.2f}s ====>", datetime.timedelta(seconds=round(avg_synth_prog_time)))
 
-        print(f"avg. synth. iterations\t=", statistics.mean(synth_iterations) if synth_iterations else 0)
+        if args.eval_time:
+            tot_synth_prog_no_eval_time = sum(synth_prog_no_eval_times)
+            avg_synth_prog_no_eval_time = statistics.mean(synth_prog_no_eval_times) if synth_prog_no_eval_times else 0
+            print(f"tot. synth prog time (no eval)\t= {float(tot_synth_prog_no_eval_time):.2f}s ====>", datetime.timedelta(seconds=round(tot_synth_prog_no_eval_time)))
+            print(f"avg. synth prog time (no eval)\t= {float(avg_synth_prog_no_eval_time):.2f}s ====>", datetime.timedelta(seconds=round(avg_synth_prog_no_eval_time)))
+
         print("="*80)
+
+        print(f"avg. synth. iterations\t\t=", statistics.mean(synth_iterations) if synth_iterations else 0)
 
         all_synth_times = [float(x) for sublist in synth_times for x in sublist]
         tot_synth_time = sum(all_synth_times)
         avg_synth_time = statistics.mean(all_synth_times) if all_synth_times else 0
-        print(f"tot. synth time\t= {float(tot_synth_time):.2f}s ====>", datetime.timedelta(seconds=round(tot_synth_time)))
-        print(f"avg. synth time\t= {float(avg_synth_time):.2f}s ====>", datetime.timedelta(seconds=round(avg_synth_time)))
+        print(f"tot. synth time\t\t\t= {float(tot_synth_time):.2f}s ====>", datetime.timedelta(seconds=round(tot_synth_time)))
+        print(f"avg. synth time (overall)\t= {float(avg_synth_time):.2f}s ====>", datetime.timedelta(seconds=round(avg_synth_time)))
         print("="*80)
 
         if args.eval_time:
-            all_synth_eval_times = [float(x) for sublist in synth_eval_times for x in sublist]
-            tot_synth_eval_time = sum(all_synth_eval_times)
-            avg_synth_eval_time = statistics.mean(all_synth_eval_times) if all_synth_eval_times else 0
-            print(f"tot. synth eval time\t= {float(tot_synth_eval_time):.2f}s ====>", datetime.timedelta(seconds=round(tot_synth_eval_time)))
-            print(f"avg. synth eval time\t= {float(avg_synth_eval_time):.2f}s ====>", datetime.timedelta(seconds=round(avg_synth_eval_time)))
+            tot_synth_eval_exps_times = sum(synth_eval_exps_times)
+            avg_synth_eval_exps_times = statistics.mean(synth_eval_exps_times) if synth_eval_exps_times else 0
+            tot_synth_eval_time = sum(synth_eval_times)
+            avg_synth_eval_time = statistics.mean(synth_eval_times) if synth_eval_times else 0
+
+            print(f"tot. synth eval exps time\t\t= {float(tot_synth_eval_exps_times):.2f}s ====>", datetime.timedelta(seconds=round(tot_synth_eval_exps_times)))
+            print(f"avg. synth eval exps time (per prog)\t= {float(avg_synth_eval_exps_times):.2f}s ====>", datetime.timedelta(seconds=round(avg_synth_eval_exps_times)))
+            print(f"tot. synth eval time\t\t\t= {float(tot_synth_eval_time):.2f}s ====>", datetime.timedelta(seconds=round(tot_synth_eval_time)))
+            print(f"avg. synth eval time (per prog)\t\t= {float(avg_synth_eval_time):.2f}s ====>", datetime.timedelta(seconds=round(avg_synth_eval_time)))
             print("="*80)
 
     if args.metrics:
