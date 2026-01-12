@@ -389,16 +389,6 @@ for prog in progs:
         synth_unknown.append(prog_id)
 
 
-    synth_eval_exps_time_tot = None
-    synth_eval_time_tot = None
-
-    if args.eval_time:
-        synth_eval_data_ = synth_eval_data if args.eval_data else get_synth_eval_data(prog[1])
-        synth_eval_exps_time_tot = get_synth_eval_exps_time(synth_eval_data_, listname_noprefix)
-        synth_eval_exps_times.append(synth_eval_exps_time_tot)
-        synth_eval_time_tot = sum(float(s) for (_,_,s) in synth_eval_time)
-        synth_eval_times.append(synth_eval_time_tot)
-
     if args.prog_time:
         synth_prog_time = get_synth_prog_time(prog[1])
 
@@ -406,9 +396,17 @@ for prog in progs:
             synth_prog_time_value = float(synth_prog_time[0][2])
             synth_prog_times.append(synth_prog_time_value)
 
-            if args.eval_time and synth_eval_exps_time_tot is not None and synth_eval_time_tot is not None:
+            if args.eval_time:
+                synth_eval_data_ = synth_eval_data if args.eval_data else get_synth_eval_data(prog[1])
+
+                synth_eval_exps_time_tot = get_synth_eval_exps_time(synth_eval_data_, listname_noprefix)
+                synth_eval_time_tot = sum(float(s) for (_,_,s) in synth_eval_time)
+
                 synth_prog_eval_time = synth_eval_exps_time_tot + synth_eval_time_tot
                 synth_prog_no_eval_time = synth_prog_time_value - synth_prog_eval_time
+
+                synth_eval_exps_times.append(synth_eval_exps_time_tot)
+                synth_eval_times.append(synth_eval_time_tot)
                 synth_prog_no_eval_times.append(synth_prog_no_eval_time)
         else:
             assert len(synth_prog_time) == 0, f"Expected synth_prog_time to be empty, but found {len(synth_prog_time)}"
