@@ -264,6 +264,8 @@ def parse_uart_single_cache_experiment_simp(lines, board_type):
 		num_sets = 128
 	elif board_type == "rpi4":
 		num_sets = 256
+	elif board_type == "rpi5":
+		num_sets = 256
 	else:
 		raise Exception("unknown board type")
 	assert num_sets != None

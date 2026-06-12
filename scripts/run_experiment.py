@@ -15,7 +15,7 @@ import exp_runner
 # parse arguments
 parser = argparse.ArgumentParser()
 parser.add_argument("exp_id", help="id of experiment in database", type=int)
-parser.add_argument("-bt", "--board_type", help="broad_type", choices=["rpi3", "rpi4"], default="rpi3")
+parser.add_argument("-bt", "--board_type", help="broad_type", choices=["rpi3", "rpi4", "rpi5"], default="rpi3")
 
 parser.add_argument("-br", "--branchname", help="branch of ProgPlatform, default is 'scamv_{board_type}'")
 

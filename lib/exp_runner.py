@@ -28,8 +28,8 @@ def run_experiment(exp, progplat = None, board_type = None, branchname = None, c
 
 	# can only handle arm8 at the moment, ...
 	assert exp_arch == "arm8"
-	# ... and run on rpi3 or rpi4
-	assert board_type == "rpi3" or board_type == "rpi4"
+	# ... and run on rpi3 or rpi4 or rpi5
+	assert board_type == "rpi3" or board_type == "rpi4" or board_type == "rpi5"
 
 
 	# can only handle exps1 and exps2
