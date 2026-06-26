@@ -284,7 +284,10 @@ synth_timeouts = []
 synth_unsats = []
 synth_errors = []
 synth_unknown = []
-marker_end_lines = { "no experiments generated", "no counterexamples found" }
+marker_end_lines = {
+    "synthesis: no experiments generated",
+    "synthesis: no counterexamples found"
+}
 
 
 for prog in progs:
