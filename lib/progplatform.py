@@ -169,11 +169,11 @@ class ProgPlatform:
 		binary_pathfilename = os.path.join(self.progplat_path, f"all/inc/experiment/asm")
 		entry    = exp.get_exp_entry()
 		exits    = exp.get_exp_exits()
-		train    = exp.get_input_state("input_train")
-		input1   = exp.get_input_state("input_1" if run_input_state == None else run_input_state)
+		train    = exp.get_input_state("input_train", ignore_microarch = True)
+		input1   = exp.get_input_state("input_1" if run_input_state == None else run_input_state, ignore_microarch = True)
 		assert input1 != None
 		if exp_type == "exps2":
-			input2   = exp.get_input_state("input_2")
+			input2   = exp.get_input_state("input_2", ignore_microarch = True)
 			assert input2 != None
 		else:
 			input2 = None

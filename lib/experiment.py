@@ -56,17 +56,25 @@ class Experiment:
 			self.inputs = json.loads(self.exp.input_data)
 		return self.inputs
 
-	def _proc_input_state(inp, statename):
+	def _proc_input_state(inp, statename, ignore_microarch = False):
 		def value_parse_rec(d, convkey = False):
 			d_ = {}
 			for k in d:
+
+				if k == "microarch" and ignore_microarch:
+					continue
+
 				v = d[k]
-				if convkey and k != "default":
-					k = (int(k, 16) if type(k) == str else k)
+
 				if isinstance(v, dict):
-					v_ = value_parse_rec(v, True)
+					child_convkey = k != "microarch"
+					v_ = value_parse_rec(v, child_convkey)
 				else:
 					v_ = int(v, 16) if type(v) == str else v
+
+				if convkey and k != "default":
+					k = (int(k, 16) if type(k) == str else k)
+
 				d_[k] = v_
 			return d_
 
@@ -74,8 +82,8 @@ class Experiment:
 			return None
 		return value_parse_rec(inp[statename])
 
-	def get_input_state(self, statename):
-		return Experiment._proc_input_state(self.get_inputs(), statename)
+	def get_input_state(self, statename, ignore_microarch = False):
+		return Experiment._proc_input_state(self.get_inputs(), statename, ignore_microarch)
 
 	def is_valid_experiment(self):
 		# data consistency check, if needed in the future

@@ -182,18 +182,28 @@ def gen_input_code(statemap):
 
 def gen_readable(statemap):
 	s = ""
-	for reg in statemap.keys():
-		val = statemap[reg]
+	for name in statemap.keys():
+		val = statemap[name]
+
 		if isinstance(val,dict):
-			print("MEM = {")
-			for addr_s in val:
-				v = "0x" + val[addr_s].to_bytes(1, byteorder='big').hex()
-				if addr_s == "default":
-					a = addr_s
-				else:
-					a = "0x" + int(addr_s).to_bytes(8, byteorder='big').hex()
-				print(f"\t{a} => {v}")
-			print("}")
+
+			if name == "microarch":
+				print("MICROARCH = {")
+				for k, v in val.items():
+					print(f"\t{k} => 0x{v:x}")
+				print("}")
+
+			else:
+				print("MEM = {")
+				for addr_s in val:
+					v = "0x" + val[addr_s].to_bytes(1, byteorder='big').hex()
+					if addr_s == "default":
+						a = addr_s
+					else:
+						a = "0x" + int(addr_s).to_bytes(8, byteorder='big').hex()
+					print(f"\t{a} => {v}")
+				print("}")
+
 			continue
 
 		assert val < 2**64
@@ -202,7 +212,7 @@ def gen_readable(statemap):
 		ts_str  = "0x" + ((val >>  0) & (0xFFFFFFFFFFFFFFFF - 0x3F)).to_bytes(8, byteorder='big').hex()
 		s_str   = "0x" + ((val >>  6) & 0x7F).to_bytes(1, byteorder='big').hex()
 		o_str   = "0x" + ((val >>  0) & 0x3F).to_bytes(1, byteorder='big').hex()
-		s += f"{reg.ljust(5)} = {val_str} ::: (ts={ts_str}, s={s_str}, o={o_str})\n"
+		s += f"{name.ljust(5)} = {val_str} ::: (ts={ts_str}, s={s_str}, o={o_str})\n"
 	return s
 
 def check_uart_experiment_base(lines):
